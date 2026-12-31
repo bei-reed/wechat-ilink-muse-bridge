@@ -137,15 +137,12 @@ class PollCommitTest(unittest.TestCase):
         self.assertEqual(ilink.load_seen(), ["4242"])
 
     def test_commit_crash_after_seen_keeps_seen_not_cursor(self):
-        # Fault injection: saving the session (the cursor write) fails
-        # with OSError AFTER mark_seen has persisted. The write order
+        # Fault injection: the process dies saving the session (the
+        # cursor write) AFTER mark_seen has persisted. The write order
         # (seen first, cursor second) must leave the ids recorded and
         # the cursor un-advanced, so a redelivery is deduped instead of
         # answered twice; re-running the same commit then fills in the
-        # cursor with no other side effect (idempotent). Fix4 H-05:
-        # the OSError is now a clean COMMIT_ERROR, not a crash — the
-        # commit returns (False, "COMMIT_ERROR:cursor_not_persisted")
-        # and cmd_commit exits 1 with that line.
+        # cursor with no other side effect (idempotent).
         out = run_poll()
         orig_save = ilink.save_session
 
@@ -154,23 +151,45 @@ class PollCommitTest(unittest.TestCase):
 
         ilink.save_session = boom
         try:
-            buf = io.StringIO()
-            old_stdin = sys.stdin
-            sys.stdin = io.StringIO(json.dumps(out["commit"]))
-            try:
-                with contextlib.redirect_stdout(buf):
-                    code = ilink.cmd_commit()
-            finally:
-                sys.stdin = old_stdin
+            with self.assertRaises(OSError):
+                run_commit_allowing_crash(out["commit"])
         finally:
             ilink.save_session = orig_save
-        self.assertEqual(code, 1)
-        self.assertIn("COMMIT_ERROR:cursor_not_persisted", buf.getvalue())
         self.assertEqual(ilink.load_seen(), ["4242"])
         self.assertEqual(self.session_cursor(), "BUF-1")
         run_commit(out["commit"])
         self.assertEqual(self.session_cursor(), "BUF-2")
         self.assertEqual(ilink.load_seen(), ["4242"])
+
+
+    def test_poll_retries_remote_close_in_round(self):
+        # Server closes the long-poll without a response at hold
+        # expiry in ~8% of rounds (clustered). One in-round retry
+        # must recover the batch instead of wasting the round.
+        calls = {"n": 0}
+
+        def flaky_api(*args, **kwargs):
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise ConnectionResetError(
+                    "Remote end closed connection without response")
+            return API_PAYLOAD
+
+        ilink.api = flaky_api
+        out = run_poll()
+        self.assertEqual(calls["n"], 2)
+        self.assertEqual(len(out["msgs"]), 1)
+
+    def test_poll_error_after_retries_exhausted(self):
+        def dead_api(*args, **kwargs):
+            raise ConnectionResetError("Remote end closed connection")
+
+        ilink.api = dead_api
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = ilink.cmd_poll()
+        self.assertEqual(code, 1)
+        self.assertTrue(buf.getvalue().startswith("POLL_ERROR:"))
 
 
 if __name__ == "__main__":

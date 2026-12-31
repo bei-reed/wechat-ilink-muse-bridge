@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh shared-context snapshot every 2 hours
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=2h
+Unit=ilink-shared-context.service
+[Install]
+WantedBy=timers.target

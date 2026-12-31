@@ -98,7 +98,11 @@ class TokenStaleTest(unittest.TestCase):
         code, out = run_poll()
         self.assertEqual(code, 2)
         self.assertTrue(out.startswith("TOKEN_EXPIRED"))
-        self.assertFalse(os.path.exists(ilink.TOKEN_STALE_FILE))
+        # Marker retained: clearing it flapped EXPIRED->STALE->EXPIRED.
+        self.assertTrue(os.path.exists(ilink.TOKEN_STALE_FILE))
+        code, out = run_poll()
+        self.assertEqual(code, 2)
+        self.assertTrue(out.startswith("TOKEN_EXPIRED"))
 
     def test_success_clears_stale(self):
         seed_stale(int(time.time()) - 100)

@@ -86,7 +86,7 @@ class SendSilentDropTest(unittest.TestCase):
         self.assertIn("SEND_FAILED", out)
         self.assertNotIn("SEND_OK", out)
         self.assertEqual(api.call_count, 1)  # app errors do not retry
-        self.assertEqual(_ledger()["sd-1"]["status"], "intent")
+        self.assertEqual(_ledger()["sd-1"]["status"], "failed")
         self.assertEqual(_audit_entries()[0]["result"], "app_error")
 
     def test_send_code0_with_message_id_still_ok(self):
@@ -121,7 +121,7 @@ class ProactiveSilentDropTest(unittest.TestCase):
         self.assertNotIn("PROACTIVE_OK", out)
         self.assertEqual(api.call_count, 2)
         self.assertEqual(len(set(cids)), 1)  # same client_id, deduped
-        self.assertEqual(_ledger()["sd-3"]["status"], "intent")
+        self.assertEqual(_ledger()["sd-3"]["status"], "failed")
 
     def test_silent_drop_then_recovery_ok(self):
         # Drop on the first attempt, message_id on the tokenless retry:

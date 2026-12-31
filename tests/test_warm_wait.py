@@ -69,6 +69,17 @@ class WarmWaitTest(unittest.TestCase):
         self.assertEqual(out.strip(), "NEW_MESSAGES")
         self.assertIsNotNone(self.marker())
 
+    def test_defaults_idle_1800_total_3600(self):
+        # Owner choice 2026-12-18: idle 600 -> 1800 so ordinary
+        # follow-up chat skips the cold start; total cap 3600 stays
+        # the context-drift guard. Parse the script defaults (running
+        # it bare would block for the full idle window).
+        import re
+        src = open(HELPER).read()
+        self.assertIn("ILINK_WARM_IDLE:-1800", src)
+        self.assertIn("ILINK_WARM_TOTAL:-3600", src)
+        self.assertNotRegex(src, r"ILINK_WARM_IDLE:-600\b")
+
     def test_dead_session_marker_hits_total_cap(self):
         now = int(time.time())
         with open(os.path.join(self.state, "ilink-warm.json"), "w") as f:

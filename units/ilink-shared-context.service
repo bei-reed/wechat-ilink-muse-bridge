@@ -1,0 +1,7 @@
+[Unit]
+Description=Regenerate WeChat bridge shared-context snapshot (zero-token)
+After=network.target
+[Service]
+Type=oneshot
+Environment=HOME=/home/hatch
+ExecStart=/usr/bin/python3 /home/hatch/workspace/wechat-ilink-muse-bridge/gen_shared_context.py

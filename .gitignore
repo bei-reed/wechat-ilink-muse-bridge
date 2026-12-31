@@ -10,3 +10,6 @@ rescan_notified
 __pycache__/
 *.pyc
 .venv/
+
+# 本地 vendored 依赖（cryptography 等，pip --user 副本）
+vendor/

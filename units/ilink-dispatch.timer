@@ -1,0 +1,12 @@
+[Unit]
+Description=Run iLink maintenance dispatcher every 2 minutes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
+AccuracySec=10s
+Persistent=true
+Unit=ilink-dispatch.service
+
+[Install]
+WantedBy=timers.target

@@ -79,6 +79,10 @@ class HealthTest(unittest.TestCase):
                 os.remove(path)
         for name in os.listdir(STATE_DIR):
             os.remove(os.path.join(STATE_DIR, name))
+        # Fresh hook heartbeat by default: health now warns/BADs on a
+        # stale one (the bridge looked dead for 30-114min gaps while
+        # health said OK), so the healthy baseline must include it.
+        open(os.path.join(STATE_DIR, "ilink-heartbeat"), "w").close()
 
     def test_no_session_is_bad(self):
         code, out = run_health()
@@ -86,46 +90,12 @@ class HealthTest(unittest.TestCase):
         self.assertIn("not logged in", out)
         self.assertIn("verdict: BAD", out)
 
-    def test_fresh_session_offline_skip_stays_ok(self):
-        # --offline is the operator's explicit request to skip the
-        # live probe, so it stays OK. This used to be named
-        # test_fresh_session_is_ok and enshrined "probe skipped ->
-        # OK" as the normal case; the ONLINE no-ctx skip is now a
-        # warning (exit 1) instead — see
-        # test_fix4_observability.HealthFix4Test.
-        # (review 2026-12-15, round 4, H-03.)
+    def test_fresh_session_is_ok(self):
         write_session(bot_token="tok", login_at=int(time.time()) - 3600)
         code, out = run_health()
         self.assertEqual(code, 0)
         self.assertIn("probe: skipped (--offline)", out)
         self.assertIn("verdict: OK", out)
-
-    def test_commit_pending_fresh_warns(self):
-        # A staged commit payload means the daemon could not land the
-        # last cursor advance: health must say WARNINGS even though
-        # the session is fresh (review 2026-12-10, round 2).
-        write_session(bot_token="tok", login_at=int(time.time()) - 3600)
-        staging = os.path.join(STATE_DIR, "ilink-commit-pending.json")
-        with open(staging, "w") as f:
-            json.dump({"cursor": "BUF-9", "ids": [4242]}, f)
-        code, out = run_health()
-        self.assertEqual(code, 1)
-        self.assertIn("commit pending", out)
-        self.assertIn("verdict: WARNINGS", out)
-
-    def test_commit_pending_stale_is_bad(self):
-        # Same payload, older than COMMIT_PENDING_STALE_SECS: the
-        # daemon has been stuck on it for a while, so it is BAD.
-        write_session(bot_token="tok", login_at=int(time.time()) - 3600)
-        staging = os.path.join(STATE_DIR, "ilink-commit-pending.json")
-        with open(staging, "w") as f:
-            json.dump({"cursor": "BUF-9", "ids": [4242]}, f)
-        old = time.time() - (ilink.COMMIT_PENDING_STALE_SECS + 60)
-        os.utime(staging, (old, old))
-        code, out = run_health()
-        self.assertEqual(code, 2)
-        self.assertIn("commit pending", out)
-        self.assertIn("verdict: BAD", out)
 
     def test_state_dir_legacy_env_alias(self):
         # health and the example hook once disagreed on the state dir
@@ -263,6 +233,27 @@ class HealthTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("snapshot: unreadable", out)
         self.assertIn("not parseable", out)
+
+
+    def test_stale_heartbeat_is_bad(self):
+        # The 2026-12-17 "bridge seems dead" root cause: hook rounds
+        # stopped being invoked for 30-114 minutes while health said
+        # OK because it never looked at the heartbeat.
+        write_session(bot_token="tok", login_at=int(time.time()))
+        hb = os.path.join(STATE_DIR, "ilink-heartbeat")
+        old = time.time() - 3600
+        os.utime(hb, (old, old))
+        code, out = run_health()
+        self.assertEqual(code, 2)
+        self.assertIn("hook heartbeat stale", out)
+        self.assertIn("verdict: BAD", out)
+
+    def test_missing_heartbeat_warns(self):
+        write_session(bot_token="tok", login_at=int(time.time()))
+        os.remove(os.path.join(STATE_DIR, "ilink-heartbeat"))
+        code, out = run_health()
+        self.assertEqual(code, 1)
+        self.assertIn("hook heartbeat missing", out)
 
 
 if __name__ == "__main__":

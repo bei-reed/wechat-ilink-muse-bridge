@@ -1,0 +1,18 @@
+[Unit]
+Description=iLink WeChat bridge maintenance dispatcher (v1.3.3 dingban, silent)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/hatch/workspace/wechat-ilink-muse-bridge
+EnvironmentFile=-/etc/environment
+Environment=HOME=/home/hatch
+Environment=ILINK_BRIDGE_DIR=/home/hatch/workspace/wechat-ilink-muse-bridge
+Environment=ILINK_DATA_DIR=/home/hatch/workspace/wechat-ilink-muse-bridge/data
+Environment=ILINK_HOOK_STATE_DIR=/home/hatch/hooks/state
+Environment=ILINK_DAEMON_SERVICE=wechat-ilink-daemon
+Environment=ILINK_DAEMON_UNIT_PATH=/etc/systemd/system/wechat-ilink-daemon.service
+Environment=ILINK_DAEMON_UNIT_SRC=/home/hatch/workspace/wechat-ilink-muse-bridge/data/wechat-ilink-daemon.service
+ExecStart=/bin/bash /home/hatch/hooks/scripts/ilink-dispatch.sh
+TimeoutStartSec=180

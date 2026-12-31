@@ -1,0 +1,29 @@
+[Unit]
+Description=WeChat iLink bridge resident long-poll daemon
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=10
+
+[Service]
+# Egress proxy + CA bundle live in /etc/environment; systemd services do
+# NOT inherit the agent runtime env. Without this the daemon direct-
+# connects, egress interception answers plain HTTP, and every poll dies
+# with SSL WRONG_VERSION_NUMBER while heartbeat stays fresh (2026-12-17).
+EnvironmentFile=-/etc/environment
+Type=simple
+WorkingDirectory=/home/hatch/workspace/wechat-ilink-muse-bridge
+Environment=ILINK_DATA_DIR=/home/hatch/workspace/wechat-ilink-muse-bridge/data
+Environment=ILINK_HOOK_STATE_DIR=/home/hatch/hooks/state
+Environment=ILINK_CLIENT=/home/hatch/workspace/wechat-ilink-muse-bridge/ilink.py
+Environment=ILINK_DAEMON_TAKEOVER=1
+ExecStart=/usr/bin/python3 /home/hatch/workspace/wechat-ilink-muse-bridge/ilink_daemon.py
+Restart=always
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=30
+LogRateLimitIntervalSec=60
+LogRateLimitBurst=100
+
+[Install]
+WantedBy=default.target

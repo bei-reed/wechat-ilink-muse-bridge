@@ -120,7 +120,7 @@ class HookDriverLockTest(unittest.TestCase):
         with open(self.runtime, "w") as f:
             f.write(RUNTIME_STUB)
         with open(SCRIPT_SRC) as f:
-            script = f.read().replace('-cmin +"$STALE_PROC_MIN"', "-mmin +10")
+            script = f.read().replace("-cmin +10", "-mmin +10")
         self.script = os.path.join(self.dir, "watch.sh")
         with open(self.script, "w") as f:
             f.write(script)
@@ -143,19 +143,18 @@ class HookDriverLockTest(unittest.TestCase):
         with open(self.calls) as f:
             return f.read()
 
-    def test_hook_yields_poll_but_keeps_working_when_daemon_holds_driver_lock(self):
-        # Hybrid behavior (was: exit quietly and touch nothing): with the
-        # daemon holding the driver lock, the hook no longer polls, but
-        # it still touches its heartbeat (it is alive and doing
-        # wake/alert work) and runs the daemon alert sync. With no
-        # daemon status file yet (daemon just starting), the sync is
-        # silent and no poll side effects happen.
+    def test_hook_exits_quietly_when_daemon_holds_driver_lock(self):
+        # Resident daemon holds the driver lock: the hook round only
+        # wake-checks — silent when nothing is pending, no poll side
+        # effects, and crucially no heartbeat touch (a blocked hook
+        # must not make the daemon think the hook is alive).
         lock_path = os.path.join(self.state, "ilink-driver.lock")
         with open(lock_path, "w") as lock_f:
             fcntl.flock(lock_f, fcntl.LOCK_EX | fcntl.LOCK_NB)
             calls = self.run_hook()
-        self.assertEqual(calls.strip(), "")
-        self.assertTrue(os.path.exists(
+        self.assertIn("SILENT daemon driving", calls)
+        self.assertNotIn("WAKE", calls)
+        self.assertFalse(os.path.exists(
             os.path.join(self.state, "ilink-heartbeat")))
         self.assertFalse(os.path.exists(
             os.path.join(self.state, "ilink-pending.json")))

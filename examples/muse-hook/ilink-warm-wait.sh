@@ -20,18 +20,25 @@
 #                 since it started — exit (next message wakes fresh)
 #
 # Env: ILINK_HOOK_STATE_DIR (legacy alias ILINK_HOOK_STATE),
-#      ILINK_WARM_IDLE (default 180), ILINK_WARM_TOTAL (default 1800),
+#      ILINK_WARM_IDLE (default 1800), ILINK_WARM_TOTAL (default 3600),
 #      ILINK_WARM_POLL (default 5).
+#
+# Idle 1800s (owner choice 2026-12-18, was 600): ordinary follow-up
+# chat within half an hour skips the cold start. The total cap stays
+# as the context-drift guard — a warm worker never re-reads memory /
+# shared-context, so after 3600s since the session started it exits
+# and the next message cold-starts against fresh files (per-batch
+# session-record keeps the persistent summary current meanwhile).
+# Stuck-batch recycling is unaffected: that judges the processing
+# file's ctime (240s lease), not this marker; if the warm worker
+# dies, its heartbeat goes stale and the hook resumes waking.
 set -uo pipefail
-# M-04 (same as ilink-watch.sh): the warm marker is written via a
-# tmp file + mv, so the umask decides its mode — 077 keeps it 0600.
-umask 077
 
 STATE_DIR=${ILINK_HOOK_STATE_DIR:-${ILINK_HOOK_STATE:-$HOME/hooks/state}}
 WARM=$STATE_DIR/ilink-warm.json
 PENDING=$STATE_DIR/ilink-pending.json
-IDLE=${ILINK_WARM_IDLE:-180}
-TOTAL=${ILINK_WARM_TOTAL:-1800}
+IDLE=${ILINK_WARM_IDLE:-1800}
+TOTAL=${ILINK_WARM_TOTAL:-3600}
 POLL=${ILINK_WARM_POLL:-5}
 
 now_s=$(date +%s)

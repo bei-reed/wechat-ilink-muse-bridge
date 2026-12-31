@@ -46,8 +46,8 @@ WeChat user ──message──> iLink server
   away, instead of waiting for the worker's cold start; the worker's own
   typing calls are just keep-alive refreshes.
 - **Warm wait (no cold start mid-conversation)**: after replying, the
-  worker runs `ilink-warm-wait.sh` (default 180s idle window, 30-minute
-  session cap) instead of exiting. The waiter heartbeats a warm marker
+  worker runs `ilink-warm-wait.sh` (default 1800s idle window, 60-minute
+  session cap as the context-drift guard) instead of exiting. The waiter heartbeats a warm marker
   (`ilink-warm.json`); while it is fresh the script lands new batches
   without waking a second worker, and the warm worker claims them
   within seconds and replies without re-reading context. A stale
@@ -74,20 +74,6 @@ WeChat user ──message──> iLink server
   (it can never overwrite a newer batch), and empty/invalid poll
   output is treated as a poll failure (a hard crash enters the alert
   state machine instead of masquerading as "no new messages").
-
-- **Hybrid (`ilink.py daemon` + this script, split roles)**: where hook
-  scheduling gets throttled, a resident daemon can own polling — it
-  only polls, lands batches, lights typing and commits the cursor
-  (never wakes the worker, never replies). This script skips polling
-  while the daemon heartbeat is fresh (<60s) and only does
-  wake/alert/self-check; it takes over polling for a round when the
-  driver lock is free (daemon dead), and only alerts `daemon_stale`
-  (hourly) when the lock is held but the heartbeat is stale. The
-  keeper (`ilink-keeper.sh`, called every round by the dispatcher) restores a
-  missing unit from the home backup and alerts when a batch sits
-  unclaimed over 60 seconds. Rollback is just
-  `systemctl stop ilink-daemon` + remove the dispatcher — this
-  script resumes polling on its next run.
 
 Paths in the script are parameterized (`ILINK_DATA_DIR`, `ILINK_HOOK_STATE_DIR`,
 `ILINK_CLIENT`; the legacy state-dir name `ILINK_HOOK_STATE` still works, and

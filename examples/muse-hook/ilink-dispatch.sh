@@ -13,7 +13,7 @@
 # by port_from_repo.py, which only ports ilink.py.
 #
 # 背景：桥原来有 8 个独立定时任务（keeper 2 分钟、pending 看门狗 5 分钟、
-# warm-typing 5 分钟、存活看门狗 15 分钟、提醒巡查 15 分钟、快照每小时、
+# warm-typing 150 秒（上游 v1.3.4 借鉴项5：预热 420→150）、存活看门狗 15 分钟、提醒巡查 15 分钟、快照每小时、
 # 事件合并每天 07:54、轮转每月 1 号），现在并成一个 cron。本脚本只负责
 # “到没到时间、该跑哪个、跑完汇总”，不重写任何子任务的逻辑：
 #   - keeper / pending 看门狗：直接调原脚本；
@@ -164,7 +164,7 @@ run_due_task keeper "${KEEPER_CMD[@]}"
 if due_interval pending-watchdog 300; then
   run_due_task pending-watchdog "${PENDING_CMD[@]}"
 fi
-if due_interval warm-typing 300; then
+if due_interval warm-typing 150; then
   run_due_task warm-typing "${ILINK_PY[@]}" warm-typing
 fi
 

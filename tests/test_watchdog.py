@@ -101,6 +101,19 @@ class WatchdogTests(unittest.TestCase):
         self.assertIn("WATCHDOG_ALERT", out)
         self.assertIn("no heartbeat yet", out)
 
+    def test_stale_daemon_not_masked_by_fresh_hook(self):
+        # Daemon mode authoritative: hook fallback polling after daemon
+        # death must not hide it (65-minute outage 2026-12-17).
+        self._touch()
+        daemon_hb = os.path.join(STATE_DIR, "ilink-daemon-heartbeat")
+        with open(daemon_hb, "w") as f:
+            f.write("")
+        old = time.time() - 3600
+        os.utime(daemon_hb, (old, old))
+        rc, out = self._run()
+        self.assertEqual(rc, 1)
+        self.assertIn("WATCHDOG_ALERT", out)
+
     def test_disabled_flag_silences_stale(self):
         self._touch(age_secs=3600)
         with open(os.path.join(STATE_DIR, "ilink-watchdog-off"), "w") as f:
